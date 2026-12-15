@@ -2108,6 +2108,31 @@ document.addEventListener('paste',e=>{
   fs=fs.map((f,i)=>f.name&&f.name!=='image.png'?f:new File([f],'colado-'+hojeK()+(fs.length>1?'-'+(i+1):'')+(/png/.test(f.type)?'.png':/jpe?g/.test(f.type)?'.jpg':/pdf/.test(f.type)?'.pdf':''),{type:f.type}));
   anexar(p,id,fs)});
 
+/* JUNTAR DADOS DE SAÚDE: ficheiro .json com "tipo":"gc-saude-juntar" (ex.: preparado a partir de um processo clínico).
+   Só acrescenta: ficha (campos vazios), médicos, doenças, medicamentos e consultas/exames que ainda não existam. Nunca apaga nem altera. */
+function juntarSaude(d,nome){
+  const nrm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/^(dr|dra)\.?\s+/,'').replace(/\s+/g,' ').trim();
+  const mesmo=(a,b)=>{a=nrm(a);b=nrm(b);return !!a&&!!b&&(a===b||a.startsWith(b+' ')||b.startsWith(a+' '))};
+  const contar=X=>({m:(X.medicos||[]).length,d:(X.doencas||[]).length,r:(X.meds||[]).length,c:(X.consultas||[]).length});
+  const res=['pai','mae'].filter(p=>d[p]).map(p=>{const c=contar(d[p]);return `<li><b>${p==='pai'?'Pai':'Mãe'}</b>: ${['ficha',c.c&&c.c+' consulta(s)/exame(s)',c.d&&c.d+' doença(s)',c.r&&c.r+' medicamento(s)',c.m&&c.m+' médico(s)'].filter(Boolean).join(', ')}</li>`}).join('');
+  confirmar(`<b>Juntar os dados de saúde de ${esc(nome)}?</b><ul class="small">${res}</ul><p class="small">Só é acrescentado o que ainda não existe. Nada do que já está na aplicação é apagado; nos registos que já existem, só são preenchidos os campos vazios. Antes de juntar, é feita uma cópia de segurança.</p>`,async()=>{
+    if(temDados()){toast('A guardar o estado atual…');await fazerCopia('antes de juntar dados de saúde')}
+    let n=0;
+    ['pai','mae'].forEach(p=>{const X=d[p];if(!X)return;const P=SP(p),ref={};
+      Object.entries(X.ficha||{}).forEach(([k,v])=>{if(!v)return;if(!P.ficha[k]){P.ficha[k]=v;n++}else if(k==='notas'&&!String(P.ficha.notas).includes(v)){P.ficha.notas+='\n'+v;n++}});
+      (X.medicos||[]).forEach(m=>{let e=P.medicos.find(x=>mesmo(x.nome,m.nome));if(!e){e=Object.assign({id:uid(),criado:hojeK()},m);delete e.ref;P.medicos.push(e);n++}ref['m:'+m.ref]=e.id});
+      (X.doencas||[]).forEach(o=>{let e=P.doencas.find(x=>mesmo(x.nome,o.nome));if(!e){e=Object.assign({id:uid(),criado:hojeK()},o);delete e.ref;if(e.medico)e.medico=ref['m:'+e.medico]||'';P.doencas.push(e);n++}ref['d:'+o.ref]=e.id});
+      (X.meds||[]).forEach(o=>{if(P.meds.some(x=>mesmo(x.nome,o.nome)&&(!x.fim||x.fim>=hojeK())))return;const e=Object.assign({id:uid(),criado:hojeK()},o);delete e.ref;if(e.medico)e.medico=ref['m:'+e.medico]||'';if(e.doenca)e.doenca=ref['d:'+e.doenca]||'';P.meds.push(e);n++});
+      (X.consultas||[]).forEach(o=>{const med=o.medico?ref['m:'+o.medico]||'':'';
+        let e=o.tipo==='internamento'?P.consultas.find(x=>x.tipo==='internamento'&&x.data&&x.data>=o.data&&x.data<=(o.fim||o.data))
+          :P.consultas.find(x=>x.tipo===o.tipo&&x.data===o.data&&(!o.data||nrm(x.motivo)===nrm(o.motivo)||(med&&x.medico===med)));
+        const liga={medico:med,doenca:o.doenca?ref['d:'+o.doenca]||'':'',rel:o.rel?ref['c:'+o.rel]||'':'',pedido:o.pedido?ref['c:'+o.pedido]||'':''};
+        if(!e){e=Object.assign({id:uid(),criado:hojeK()},o,liga);delete e.ref;P.consultas.push(e);n++}
+        else{let mudou=false;/* já existe: só preenche os campos que estão vazios, nunca muda os preenchidos */
+          Object.entries(Object.assign({},o,liga)).forEach(([k,v])=>{if(k==='ref'||k==='data'||!v||e[k]||(k==='rel'&&v===e.id))return;e[k]=v;mudou=true});if(mudou)n++}
+        ref['c:'+o.ref]=e.id})});
+    save();render();toast(n?n+' registo(s) acrescentado(s)':'Já estava tudo na aplicação: nada foi acrescentado')},'Sim, juntar');
+}
 /* formulários */
 /* especialidades já escritas (médicos e consultas do Pai e da Mãe), para escolher numa lista */
 /* (o mesmo para os locais: hospitais, clínicas, centros de saúde) */
@@ -2820,6 +2845,7 @@ document.addEventListener('change',e=>{
     lerTexto().then(txt=>{
       let d;
       try{d=JSON.parse(String(txt).replace(/^﻿/,''))}catch(_){abrir(`<h3>Não foi possível abrir</h3><p>O ficheiro <b>${esc(f.name)}</b> não é uma cópia desta aplicação.</p><p class="small mute">Escolha o ficheiro que termina em <b>.json</b> (por exemplo gestao-cuidadoras-2026-11-03.json), não o ficheiro .html.</p><div class="bar" style="justify-content:flex-end"><button class="btn p" data-a="fechar">OK</button></div>`);return}
+      if(d&&d.tipo==='gc-saude-juntar'){juntarSaude(d,f.name);return}
       if(!d||!Array.isArray(d.colabs)){abrir(`<h3>Não foi possível abrir</h3><p>O ficheiro <b>${esc(f.name)}</b> não tem os dados das pessoas e empresas.</p><div class="bar" style="justify-content:flex-end"><button class="btn p" data-a="fechar">OK</button></div>`);return}
       d.meses=d.meses||{};if(!d.saude&&S.saude)d.saude=S.saude;
       const AD=d.anexosDados||null;delete d.anexosDados;const nAD=AD?Object.keys(AD).length:0;
