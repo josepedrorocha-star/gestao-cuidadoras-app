@@ -182,6 +182,19 @@ details.sec>summary::-webkit-details-marker{display:none}
 details.sec:not([open])>summary .seta{transform:rotate(-90deg)}
 .sec-t{font-weight:700;font-size:16px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .sec-x{margin-left:auto;display:flex;align-items:center;gap:8px}
+/* rotina diária */
+.rot-cont{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 14px;background:color-mix(in srgb,var(--green) 12%,transparent);border-radius:10px;padding:8px 12px;margin-bottom:10px}
+.rot-cont a{color:inherit}
+.rot-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:10px 18px}
+.rot-b{display:flex;gap:10px;break-inside:avoid}
+.rot-h{flex:none;width:58px;align-self:flex-start;background:#16423c;color:#fff;border-radius:8px;text-align:center;padding:6px 2px}
+.rot-h b{display:block;font-size:17px;line-height:1.1}.rot-h span{font-size:11px}
+.rot-c{flex:1;min-width:0}.rot-sub{font-weight:700;margin:6px 0 2px;color:var(--green)}
+.rot-ul{margin:0;padding-left:18px}.rot-av{font-weight:700}
+.rot-med{background:#fff4e0;border-left:3px solid #e0912b;border-radius:6px;padding:5px 10px;margin:0 0 6px;color:#3a2a10}
+.rot-med ul{margin:2px 0 0;padding-left:18px}.rot-sos{background:#fdeaea;border-left-color:#c0392b;color:#3a1010;margin-top:10px}
+.rot-obs{margin-top:10px;border:1px solid var(--line,#cfd8d4);border-radius:8px;padding:6px 10px}
+.rot-ed{border:1px solid var(--line,#cfd8d4);border-radius:10px;padding:8px 10px;margin-bottom:10px}
 /* subtítulos dentro de uma caixa (ex.: Marcação / Resultados nos exames) */
 .sub-t{font-weight:700;font-size:15px;margin:2px 0 8px;display:flex;align-items:center;gap:6px}
 .sub-t2{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
@@ -1849,6 +1862,7 @@ function vSaude(p){
   if(antigas.length)mh+=`<details class="s-mais"><summary>Medicação que já terminou (${antigas.length})</summary>${antigas.sort((a,b)=>(b.fim||'')<(a.fim||'')?-1:1).map(m=>linhaMed(p,P,m)).join('')}</details>`;
   mh+=`<div class="bar" style="margin-top:10px"><button class="btn p" data-a="sNovo" data-p="${p}" data-t="meds">+ Medicamento</button></div>`;
   h+=sec('s-'+p+'-meds','💊 Medicação',mh,{extra:`<span class="small mute">${atuais.length} em curso</span>`});
+  h+=rotinaSec(p,P);
   // DOENÇAS
   const ativas=P.doencas.filter(d=>!d.fim),passadas=P.doencas.filter(d=>d.fim);
   const grupoD=(lst,tit)=>lst.length?`<div class="seglab">${tit} (${lst.length})</div>`+lst.sort((a,b)=>(a.diag||'')<(b.diag||'')?-1:1).map(d=>linhaDoenca(p,P,d)).join(''):'';
@@ -2113,12 +2127,13 @@ document.addEventListener('paste',e=>{
 function juntarSaude(d,nome){
   const nrm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/^(dr|dra)\.?\s+/,'').replace(/\s+/g,' ').trim();
   const mesmo=(a,b)=>{a=nrm(a);b=nrm(b);return !!a&&!!b&&(a===b||a.startsWith(b+' ')||b.startsWith(a+' '))};
-  const contar=X=>({m:(X.medicos||[]).length,d:(X.doencas||[]).length,r:(X.meds||[]).length,c:(X.consultas||[]).length});
-  const res=['pai','mae'].filter(p=>d[p]).map(p=>{const c=contar(d[p]);return `<li><b>${p==='pai'?'Pai':'Mãe'}</b>: ${['ficha',c.c&&c.c+' consulta(s)/exame(s)',c.d&&c.d+' doença(s)',c.r&&c.r+' medicamento(s)',c.m&&c.m+' médico(s)'].filter(Boolean).join(', ')}</li>`}).join('');
+  const contar=X=>({m:(X.medicos||[]).length,d:(X.doencas||[]).length,r:(X.meds||[]).length,c:(X.consultas||[]).length,ro:X.rotina?1:0});
+  const res=['pai','mae'].filter(p=>d[p]).map(p=>{const c=contar(d[p]);return `<li><b>${p==='pai'?'Pai':'Mãe'}</b>: ${[c.ro&&'rotina diária',Object.keys(d[p].ficha||{}).length&&'ficha',c.c&&c.c+' consulta(s)/exame(s)',c.d&&c.d+' doença(s)',c.r&&c.r+' medicamento(s)',c.m&&c.m+' médico(s)'].filter(Boolean).join(', ')}</li>`}).join('');
   confirmar(`<b>Juntar os dados de saúde de ${esc(nome)}?</b><ul class="small">${res}</ul><p class="small">Só é acrescentado o que ainda não existe. Nada do que já está na aplicação é apagado; nos registos que já existem, só são preenchidos os campos vazios. Antes de juntar, é feita uma cópia de segurança.</p>`,async()=>{
     if(temDados()){toast('A guardar o estado atual…');await fazerCopia('antes de juntar dados de saúde')}
     let n=0;
     ['pai','mae'].forEach(p=>{const X=d[p];if(!X)return;const P=SP(p),ref={};
+      if(X.rotina&&!P.rotina){P.rotina=Object.assign({atualizada:hojeK()},X.rotina);n++}
       Object.entries(X.ficha||{}).forEach(([k,v])=>{if(!v)return;if(!P.ficha[k]){P.ficha[k]=v;n++}else if(k==='notas'&&!String(P.ficha.notas).includes(v)){P.ficha.notas+='\n'+v;n++}});
       (X.medicos||[]).forEach(m=>{let e=P.medicos.find(x=>mesmo(x.nome,m.nome));if(!e){e=Object.assign({id:uid(),criado:hojeK()},m);delete e.ref;P.medicos.push(e);n++}ref['m:'+m.ref]=e.id});
       (X.doencas||[]).forEach(o=>{let e=P.doencas.find(x=>mesmo(x.nome,o.nome));if(!e){e=Object.assign({id:uid(),criado:hojeK()},o);delete e.ref;if(e.medico)e.medico=ref['m:'+e.medico]||'';P.doencas.push(e);n++}ref['d:'+o.ref]=e.id});
@@ -2133,6 +2148,101 @@ function juntarSaude(d,nome){
         ref['c:'+o.ref]=e.id})});
     save();render();toast(n?n+' registo(s) acrescentado(s)':'Já estava tudo na aplicação: nada foi acrescentado')},'Sim, juntar');
 }
+/* ROTINA DIÁRIA (abas Pai/Mãe): blocos por hora com texto livre; a medicação de cada hora vem da lista de medicação.
+   No texto: linha a começar por # = subtítulo; por ! = aviso a negrito; as outras = pontos. */
+const ROT_VAZIA={blocos:[{hora:'09:00',tit:'Manhã',txt:''},{hora:'13:00',tit:'Almoço',txt:''},{hora:'19:30',tit:'Jantar',txt:''},{hora:'21:00',tit:'Dormir',txt:''}],contactos:'',obs:''};
+const rotLinhas=t=>String(t||'').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>l[0]==='#'?{k:'sub',t:l.slice(1).trim()}:l[0]==='!'?{k:'av',t:l.slice(1).trim()}:{k:'it',t:l.replace(/^[-•]\s*/,'')});
+const rotContactos=t=>String(t||'').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const i=l.lastIndexOf('|');return i<0?{n:l,t:''}:{n:l.slice(0,i).trim(),t:l.slice(i+1).trim()}});
+/* medicação em curso por bloco: cada toma vai para o bloco da hora mais próxima para trás (antes do 1.º bloco → 1.º bloco) */
+function rotMeds(P,R){const hj=hojeK(),bl=R.blocos.slice().sort((a,b)=>a.hora<b.hora?-1:1),por={},sos=[];bl.forEach(b=>por[b.hora]=[]);
+  P.meds.filter(m=>!m.fim||m.fim>=hj).forEach(m=>{const nm=m.nome+(m.dose?' — '+m.dose:'');
+    if(m.freq==='sos'){sos.push(nm+(m.para?' (se '+m.para.toLowerCase()+')':''));return}
+    (m.horas||[]).forEach(h=>{let alvo=bl[0];bl.forEach(b=>{if(b.hora<=h)alvo=b});if(alvo&&!por[alvo.hora].includes(nm))por[alvo.hora].push(nm)})});
+  return {bl,por,sos}}
+function rotinaSec(p,P){const R=P.rotina;
+  if(!R)return sec('s-'+p+'-rotina','📋 Rotina diária',`<p class="small mute">Ainda não há rotina. A rotina diz o que fazer a cada hora; a medicação de cada hora entra sozinha, a partir da lista de medicação.</p>
+    <div class="bar" style="margin-top:8px"><button class="btn p" data-a="rCriar" data-p="${p}">+ Criar rotina</button></div>`,{fechado:false});
+  const {bl,por,sos}=rotMeds(P,R),cs=rotContactos(R.contactos);
+  const txt=l=>l.k==='sub'?`<div class="rot-sub">${esc(l.t)}</div>`:l.k==='av'?`<li class="rot-av">${esc(l.t)}</li>`:`<li>${esc(l.t)}</li>`;
+  const corpo=b=>{let o='',lista=false;rotLinhas(b.txt).forEach(l=>{if(l.k==='sub'){if(lista){o+='</ul>';lista=false}o+=txt(l)}else{if(!lista){o+='<ul class="rot-ul">';lista=true}o+=txt(l)}});return o+(lista?'</ul>':'')};
+  let h=cs.length?`<div class="rot-cont">${cs.map(c=>`<div><b>${esc(c.n)}</b>${c.t?` <a href="tel:${esc(c.t.replace(/\s/g,''))}">${esc(c.t)}</a>`:''}</div>`).join('')}</div>`:'';
+  h+=`<div class="rot-grid">${bl.map(b=>`<div class="rot-b"><div class="rot-h"><b>${esc(hh(b.hora))}</b><span>${esc(b.tit||'')}</span></div><div class="rot-c">
+    ${por[b.hora].length?`<div class="rot-med"><b>💊 Medicação${b.hora?' das '+esc(hh(b.hora)):''}</b><ul>${por[b.hora].map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div>`:''}${corpo(b)}</div></div>`).join('')}</div>`;
+  if(sos.length)h+=`<div class="rot-med rot-sos"><b>Só se necessário (SOS)</b><ul>${sos.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div>`;
+  if(R.obs)h+=`<div class="rot-obs"><b>Observações</b><div>${esc(R.obs).replace(/\n/g,'<br>')}</div></div>`;
+  h+=`<p class="small mute" style="margin-top:8px">A medicação vem da caixa <b>💊 Medicação</b>: se a mudar lá, a rotina e o PDF mudam sozinhos.</p>
+    <div class="bar" style="margin-top:8px"><button class="btn" data-a="rEditar" data-p="${p}">✎ Editar rotina</button><button class="btn p" data-a="rPdf" data-p="${p}">📄 PDF da rotina (1 folha)</button></div>`;
+  return sec('s-'+p+'-rotina','📋 Rotina diária',h,{extra:`<span class="small mute">${bl.length} hora(s)</span>`,fechado:true})}
+let RT=null;
+function modalRotina(p,base){const P=SP(p);RT={p,R:JSON.parse(JSON.stringify(base||P.rotina||ROT_VAZIA))};desenhaRotina()}
+function lerRotina(){const f=document.getElementById('rForm');if(!f||!RT)return;
+  RT.R.blocos=[...f.querySelectorAll('[data-rb]')].map(d=>({hora:d.querySelector('[data-rf=hora]').value,tit:d.querySelector('[data-rf=tit]').value.trim(),txt:d.querySelector('[data-rf=txt]').value}));
+  RT.R.contactos=f.querySelector('[data-rf=cont]').value;RT.R.obs=f.querySelector('[data-rf=obs]').value}
+function desenhaRotina(){const R=RT.R,nm=nomeS(RT.p)||(RT.p==='pai'?'Pai':'Mãe');
+  abrir(`<h3>📋 Rotina diária — ${esc(nm)}</h3>
+  <div class="help small">Em cada hora, escreva uma coisa por linha. Uma linha a começar por <b>#</b> fica como subtítulo; a começar por <b>!</b> fica como aviso a negrito. A medicação <b>não</b> se escreve aqui: entra sozinha a partir da lista de medicação.</div>
+  <div id="rForm">${R.blocos.map((b,i)=>`<div class="rot-ed" data-rb="${i}"><div class="grid2"><label>Hora<input type="time" data-rf="hora" value="${esc(b.hora||'')}"></label><label>Nome (ex.: Almoço)<input type="text" data-rf="tit" value="${esc(b.tit||'')}"></label></div>
+      <label>O que fazer<textarea data-rf="txt" rows="${Math.min(14,Math.max(3,(b.txt||'').split('\n').length+1))}">${esc(b.txt||'')}</textarea></label>
+      <div class="bar" style="justify-content:flex-end"><button class="btn" data-a="rDelBloco" data-i="${i}">✕ Tirar esta hora</button></div></div>`).join('')}
+    <div class="bar" style="margin:8px 0 14px"><button class="btn" data-a="rAddBloco">+ Acrescentar hora</button></div>
+    <label>Contactos (um por linha: nome | telefone)<textarea data-rf="cont" rows="5" placeholder="ex.: Maria | 912 345 678">${esc(R.contactos||'')}</textarea></label>
+    <label>Observações (aparecem também no PDF)<textarea data-rf="obs" rows="3">${esc(R.obs||'')}</textarea></label></div>
+  <div class="bar" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-a="fechar">Cancelar</button><button class="btn p" data-a="rGuardar">Guardar</button></div>`)}
+function guardarRotina(){lerRotina();const R=RT.R;R.blocos=R.blocos.filter(b=>b.hora||b.tit||b.txt.trim());
+  if(R.blocos.some(b=>!b.hora)){erro('Falta a hora num dos blocos da rotina.');return}
+  R.blocos.sort((a,b)=>a.hora<b.hora?-1:1);R.atualizada=hojeK();SP(RT.p).rotina=R;save();fechar();render();toast('Rotina guardada')}
+/* PDF de uma folha: duas colunas; a letra diminui (até 8 pt) para caber; se mesmo assim não couber, segue para outra página numa coluna */
+async function pdfRotina(p){toast('A preparar o PDF da rotina…');const jsPDF=await prepPDF();if(!jsPDF)return;
+  const P=SP(p),R=P.rotina;if(!R)return;const {bl,por,sos}=rotMeds(P,R),cs=rotContactos(R.contactos),T=s=>semEmoji(String(s||'')).replace(/[  ]/g,' ');
+  const verde=[22,66,60],laranja=[255,244,224],larT=[138,79,0],verm=[253,234,234],vermT=[142,31,21],cinza=[207,216,212];
+  const nm=nomeS(p)||(p==='pai'?'Pai':'Mãe'),W=210,H=297,M=10,G=8,colW=(W-2*M-G)/2,bw=14,cx=bw+3,cw=colW-cx;
+  const fazer=(fs,umaCol)=>{const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'}),lh=fs*0.43;let y=M+6;
+    const linhas=(t,w,b)=>{doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(fs);return doc.splitTextToSize(T(t),w)};
+    /* um bloco: devolve a altura; se d (desenhar) for true, desenha em (x,y0) */
+    const bloco=(b,x,y0,d,larg)=>{const w=larg-cx;let yy=y0;const ms=por[b.hora]||[];
+      if(ms.length){const ls=[];ms.forEach(n=>linhas('• '+n,w-5).forEach(l=>ls.push(l)));const hb=lh*(ls.length+1)+2.4;
+        if(d){doc.setFillColor(...laranja);doc.roundedRect(x+cx,yy,w,hb,1.2,1.2,'F');doc.setFillColor(224,145,43);doc.rect(x+cx,yy,0.9,hb,'F');
+          doc.setFont('helvetica','bold');doc.setFontSize(fs);doc.setTextColor(...larT);doc.text('Medicação',x+cx+2.5,yy+lh+0.6);doc.setTextColor(30);
+          doc.setFont('helvetica','normal');ls.forEach((l,i)=>doc.text(l,x+cx+2.5,yy+lh*(i+2)+0.6))}
+        yy+=hb+1.2}
+      rotLinhas(b.txt).forEach(l=>{if(l.k==='sub'){yy+=0.8;const ls=linhas(l.t,w,true);if(d){doc.setFont('helvetica','bold');doc.setTextColor(...verde);ls.forEach((t,i)=>doc.text(t,x+cx,yy+lh*(i+1)));doc.setTextColor(30)}yy+=lh*ls.length+0.3}
+        else{const ls=linhas(l.t,w-3,l.k==='av');if(d){doc.setFont('helvetica',l.k==='av'?'bold':'normal');doc.text('•',x+cx,yy+lh);ls.forEach((t,i)=>doc.text(t,x+cx+3,yy+lh*(i+1)))}yy+=lh*ls.length+0.4}});
+      const alt=Math.max(yy-y0,11);
+      if(d){doc.setFillColor(...verde);doc.roundedRect(x,y0,bw,10,1.5,1.5,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(fs+1.5);doc.text(hh(b.hora),x+bw/2,y0+4.6,{align:'center'});
+        doc.setFont('helvetica','normal');doc.setFontSize(Math.max(6,fs-3));doc.text(doc.splitTextToSize(T(b.tit||''),bw-1)[0]||'',x+bw/2,y0+8.2,{align:'center'});doc.setTextColor(30)}
+      return alt+3};
+    /* cabeçalho */
+    const dt='Atualizada a '+dataPT(R.atualizada||hojeK());doc.setFont('helvetica','normal');doc.setFontSize(8.5);const dw=doc.getTextWidth(dt);
+    doc.setTextColor(110);doc.text(dt,W-M,y,{align:'right'});
+    doc.setTextColor(...verde);doc.setFont('helvetica','bold');let tf=16;doc.setFontSize(tf);while(tf>10&&doc.getTextWidth(T('Rotina diária — '+nm))>W-2*M-dw-4){tf-=0.5;doc.setFontSize(tf)}doc.text(T('Rotina diária — '+nm),M,y);
+    y+=2;doc.setDrawColor(...verde);doc.setLineWidth(0.5);doc.line(M,y,W-M,y);y+=3;doc.setTextColor(30);
+    if(cs.length){doc.setFontSize(fs);const larg=c=>{doc.setFont('helvetica','bold');const a=doc.getTextWidth(T(c.n));doc.setFont('helvetica','normal');return a+2+doc.getTextWidth(T(c.t))};
+      const nc=cs.every(c=>larg(c)<=(W-2*M-4)/3-3)?3:2,cwc=(W-2*M-4)/nc,rows=Math.ceil(cs.length/nc),hb=rows*(lh+1.2)+3;doc.setFillColor(231,239,236);doc.roundedRect(M,y,W-2*M,hb,1.5,1.5,'F');
+      cs.forEach((c,i)=>{const cx0=M+2+(i%nc)*cwc,cy=y+2+lh+Math.floor(i/nc)*(lh+1.2);doc.setFontSize(fs);doc.setFont('helvetica','bold');doc.setTextColor(...verde);const n=T(c.n),nw=doc.getTextWidth(n);doc.text(n,cx0,cy);
+        doc.setFont('helvetica','normal');doc.setTextColor(30);doc.text(T(c.t),cx0+nw+2,cy)});y+=hb+3}
+    const alts=bl.map(b=>bloco(b,0,0,false,umaCol?W-2*M:colW));
+    const sosH=sos.length?lh*(sos.length+1)+4:0,obsLs=R.obs?linhas(R.obs,W-2*M-6):[],obsH=7+lh*obsLs.length+(umaCol?0:5*6.5);
+    if(umaCol){bl.forEach((b,i)=>{if(y+alts[i]>H-M){doc.addPage();y=M+4}bloco(b,M,y,true,W-2*M);y+=alts[i]});return {doc,ok:true,fim:y,sosH,obsH,obsLs,lh}}
+    /* dividir os blocos em duas colunas o mais equilibradas possível */
+    let melhor=1,dif=1e9;for(let k=1;k<bl.length;k++){const a=alts.slice(0,k).reduce((s,v)=>s+v,0),b=alts.slice(k).reduce((s,v)=>s+v,0)+sosH,dd=Math.max(a,b);if(dd<dif){dif=dd;melhor=k}}
+    const hc=Math.max(alts.slice(0,melhor).reduce((s,v)=>s+v,0),alts.slice(melhor).reduce((s,v)=>s+v,0)+sosH);
+    const ok=y+hc+obsH<=H-M;return {doc,ok,y,melhor,alts,lh,sosH,obsLs,obsH,bloco}};
+  let r=null,fs0=10.5;for(let fs=10.5;fs>=8;fs-=0.25){fs0=fs;r=fazer(fs,false);if(r.ok)break}
+  let doc,y;
+  if(r.ok){doc=r.doc;y=r.y;let yl=y,yr=y;const xr=M+colW+G;
+    bl.forEach((b,i)=>{if(i<r.melhor){r.bloco(b,M,yl,true,colW);yl+=r.alts[i]}else{r.bloco(b,xr,yr,true,colW);yr+=r.alts[i]}});
+    doc.setDrawColor(...cinza);doc.setLineWidth(0.2);doc.line(M+colW+G/2,y,M+colW+G/2,Math.max(yl,yr+r.sosH)-3);
+    if(sos.length){const lh=r.lh,hb=r.sosH-1.5;doc.setFillColor(...verm);doc.roundedRect(xr+cx,yr,colW-cx,hb,1.2,1.2,'F');doc.setFillColor(192,57,43);doc.rect(xr+cx,yr,0.9,hb,'F');
+      doc.setFontSize(fs0);doc.setFont('helvetica','bold');doc.setTextColor(...vermT);doc.text('Só se necessário (SOS)',xr+cx+2.5,yr+lh+0.6);doc.setTextColor(30);doc.setFont('helvetica','normal');sos.forEach((n,i)=>doc.text(T('• '+n),xr+cx+2.5,yr+lh*(i+2)+0.6));yr+=r.sosH}
+    y=Math.max(yl,yr)+1}
+  else{const u=fazer(8,true);doc=u.doc;y=u.fim;r=u;
+    if(sos.length){if(y+r.sosH>H-M){doc.addPage();y=M+4}doc.setFontSize(8);doc.setFont('helvetica','bold');doc.setTextColor(...vermT);doc.text('Só se necessário (SOS)',M,y+r.lh);doc.setTextColor(30);doc.setFont('helvetica','normal');sos.forEach((n,i)=>doc.text(T('• '+n),M+3,y+r.lh*(i+2)));y+=r.sosH}}
+  /* observações: o texto escrito + linhas para escrever à mão até ao fim da folha */
+  if(y+r.obsH>H-M&&!r.ok){doc.addPage();y=M+4}
+  const ho=H-M-y;doc.setDrawColor(...verde);doc.setLineWidth(0.4);doc.roundedRect(M,y,W-2*M,ho,1.5,1.5,'S');
+  doc.setFont('helvetica','bold');doc.setTextColor(...verde);doc.setFontSize(10);doc.text('Observações',M+3,y+5);doc.setTextColor(30);doc.setFont('helvetica','normal');
+  let yo=y+5;r.obsLs.forEach(l=>{yo+=r.lh;doc.text(l,M+3,yo)});doc.setDrawColor(185,196,192);doc.setLineWidth(0.2);for(let ly=yo+6.5;ly<y+ho-2;ly+=6.5)doc.line(M+3,ly,W-M-3,ly);
+  guardarPDF(doc,'Rotina diaria - '+T(nm).replace(/[^\w\- ]/g,'')+'.pdf','PDF da rotina guardado')}
 /* formulários */
 /* especialidades já escritas (médicos e consultas do Pai e da Mãe), para escolher numa lista */
 /* (o mesmo para os locais: hospitais, clínicas, centros de saúde) */
@@ -2253,6 +2363,12 @@ const AS={
     confirmar(`Registar a <b>alta hoje</b> (${dataPT(hojeK())})? Depois pode corrigir a data e juntar a nota de alta.`,()=>{c.fim=hojeK();c.estado='feita';save();fechar();render();toast('Alta registada');setTimeout(()=>modalSaude(e.dataset.p,'consultas',c.id),300)},'Sim, teve alta')},
   sMarcar:e=>modalSaude(e.dataset.p,'consultas',e.dataset.id,{estado:'marcada',data:hojeK()}),
   sEditar:e=>modalSaude(e.dataset.p,e.dataset.t,e.dataset.id),
+  rCriar:e=>modalRotina(e.dataset.p,ROT_VAZIA),
+  rEditar:e=>modalRotina(e.dataset.p),
+  rGuardar:()=>guardarRotina(),
+  rAddBloco:()=>{lerRotina();RT.R.blocos.push({hora:'',tit:'',txt:''});desenhaRotina();const l=document.querySelectorAll('#rForm [data-rb]');l[l.length-1].scrollIntoView({block:'center'})},
+  rDelBloco:e=>{lerRotina();RT.R.blocos.splice(+e.dataset.i,1);desenhaRotina()},
+  rPdf:e=>pdfRotina(e.dataset.p),
   sGuardar:()=>guardarS(),
   sApagar:()=>{const {p,t,id}=SF,P=SP(p),x=P[t].find(x=>x.id===id);if(!x)return;
     const nA=(x.anexos||[]).length;
