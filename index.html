@@ -182,6 +182,9 @@ details.sec>summary::-webkit-details-marker{display:none}
 details.sec:not([open])>summary .seta{transform:rotate(-90deg)}
 .sec-t{font-weight:700;font-size:16px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .sec-x{margin-left:auto;display:flex;align-items:center;gap:8px}
+/* escalões de preço por horas no mesmo dia */
+.esc-g{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:4px 6px;align-items:center;margin-top:6px}
+.esc-g input{width:100%;min-width:0}
 /* rotina diária */
 .rot-cont{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 14px;background:color-mix(in srgb,var(--green) 12%,transparent);border-radius:10px;padding:8px 12px;margin-bottom:10px}
 .rot-cont a{color:inherit}
@@ -894,10 +897,18 @@ function valorDia(c,tp='util'){
   if(c.modelo==='hora')return num(c.taxas[tp])*num(c.horasDia);
   return num(c.taxas[tp]);
 }
+/* escalões por horas no mesmo dia (ex.: tabela da Care4All: 1–4 h, 5–7 h, 8–12 h, 24 h). Somam-se todos os turnos
+   da pessoa/empresa nesse dia e usa-se o preço por hora da linha com o maior "a partir de" que não passe essa soma. */
+function taxaEscalao(c,t){const E=c.escaloes;if(c.modelo!=='hora'||!E||!E.on)return null;
+  const ls=(E.linhas||[]).filter(l=>num(l.de)>0).sort((a,b)=>num(a.de)-num(b.de));if(!ls.length)return null;
+  const M=S.meses[t.data.slice(0,7)],tot=M?M.turnos.filter(x=>x.colabId===c.id&&x.data===t.data).reduce((s,x)=>s+num(x.horas),0):num(t.horas);
+  let l=ls[0];ls.forEach(x=>{if(num(x.de)<=tot+1e-9)l=x});
+  return num(tipoDia(t.data)==='util'?l.util:l.outro)}
 function custoTurno(t,c){
   if(t.valor!==null&&t.valor!==undefined&&t.valor!=='')return num(t.valor);
   if(!c)return 0;
   if(c.modelo==='sessao')return precoSessao(c);   // cada registo = 1 sessão
+  {const r=taxaEscalao(c,t);if(r!==null)return num(t.horas)*r}
   const tp=tipoDia(t.data),p=t.periodo||'dia';
   { // tabela de preços por período (manhã/tarde/noite × dia útil/sáb/dom/feriado), habitual e extra
     const ext=p.endsWith('X'),per=p.replace('X',''),T=(c.pp||{})[ext?'ext':'hab']||{},g=q=>num((T[tp]||{})[q]);
@@ -1323,6 +1334,13 @@ function vColabs(){
         ${['util','sab','dom','fer'].map(tp=>`<label class="f">${TIPO[tp]}<input type="number" step="0.01" data-cf="taxas.${tp}" data-id="${c.id}" value="${num(c.taxas[tp])}"></label>`).join('')}</div></div>
         ${f('horasDia','Horas habituais por dia','number')}
         <div class="calc">${c.modelo==='hora'?`Dia de ${num(c.horasDia)}h: úteis ${eur(valorDia(c,'util'))} · sáb ${eur(valorDia(c,'sab'))} · dom ${eur(valorDia(c,'dom'))}`:`Por hora (dia de ${num(c.horasDia)}h): úteis ${eur(valorHora(c,'util'))} · sáb ${eur(valorHora(c,'sab'))}`}</div>`;
+      if(c.modelo==='hora'){const E=c.escaloes||{},ls=E.linhas||[];
+        pr+=`<div class="w pp"><div class="pp-t"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-cf="esc.on" data-id="${c.id}" ${E.on?'checked':''}> <b>Preço por escalão de horas no mesmo dia</b></label></div>
+        ${E.on?`<div class="esc-g"><span class="pp-h">A partir de (h)</span><span class="pp-h">Dias úteis (€/h)</span><span class="pp-h">Sáb., dom. e feriados (€/h)</span><span></span>
+          ${ls.map((l,i)=>`<input type="number" step="1" min="1" data-cf="esc.${i}.de" data-id="${c.id}" value="${num(l.de)}"><input type="number" step="0.01" min="0" data-cf="esc.${i}.util" data-id="${c.id}" value="${num(l.util)}"><input type="number" step="0.01" min="0" data-cf="esc.${i}.outro" data-id="${c.id}" value="${num(l.outro)}"><button class="btn" data-a="escDel" data-id="${c.id}" data-i="${i}" title="Tirar esta linha">✕</button>`).join('')}</div>
+          <div class="bar" style="margin-top:6px"><button class="btn" data-a="escAdd" data-id="${c.id}">+ Linha</button></div>
+          <div class="small mute" style="margin-top:4px">Somam-se as horas de todos os turnos desse dia e usa-se a linha com o maior “a partir de” que caiba nessa soma (ex.: 8 h → linha de 8; 24 h → linha de 24). Um valor escrito à mão num turno conta sempre primeiro.</div>`
+        :`<div class="small mute">Ligue para usar preços diferentes conforme as horas feitas no mesmo dia (ex.: 24 h seguidas mais baratas).</div>`}</div>`}
     }
     if(c.modelo!=='sessao'&&!c.semValor){
       const un=c.modelo==='hora'?'€ por hora':'€ por turno',PI={manha:'🌅 Manhã',tarde:'🌇 Tarde',noite:'🌙 Noite'};
@@ -2363,6 +2381,8 @@ const AS={
     confirmar(`Registar a <b>alta hoje</b> (${dataPT(hojeK())})? Depois pode corrigir a data e juntar a nota de alta.`,()=>{c.fim=hojeK();c.estado='feita';save();fechar();render();toast('Alta registada');setTimeout(()=>modalSaude(e.dataset.p,'consultas',c.id),300)},'Sim, teve alta')},
   sMarcar:e=>modalSaude(e.dataset.p,'consultas',e.dataset.id,{estado:'marcada',data:hojeK()}),
   sEditar:e=>modalSaude(e.dataset.p,e.dataset.t,e.dataset.id),
+  escAdd:e=>{const c=colab(e.dataset.id);if(!c)return;c.escaloes=c.escaloes||{on:true,linhas:[]};const ls=c.escaloes.linhas;ls.push({de:(ls.length?num(ls[ls.length-1].de)+1:1),util:num(c.taxas.util),outro:num(c.taxas.sab)});save();render()},
+  escDel:e=>{const c=colab(e.dataset.id);if(!c||!c.escaloes)return;c.escaloes.linhas.splice(+e.dataset.i,1);save();render()},
   rCriar:e=>modalRotina(e.dataset.p,ROT_VAZIA),
   rEditar:e=>modalRotina(e.dataset.p),
   rGuardar:()=>guardarRotina(),
@@ -2929,6 +2949,9 @@ document.addEventListener('change',e=>{
     const c=colab(el.dataset.id);if(!c)return;const k=el.dataset.cf;
     let v=el.type==='checkbox'?el.checked:el.value;
     if(k.startsWith('taxas.')){c.taxas[k.slice(6)]=num(v)}
+    else if(k.startsWith('esc.')){c.escaloes=c.escaloes||{on:false,linhas:[]};const [,i,q]=k.split('.');
+      if(i==='on'){c.escaloes.on=!!v;if(v&&!c.escaloes.linhas.length)c.escaloes.linhas=[1,5,8,24].map(de=>({de,util:num(c.taxas.util),outro:num(c.taxas.sab)}))}
+      else{const l=c.escaloes.linhas[+i];if(l)l[q]=num(v)}}
     else if(k.startsWith('pp.')){const [,g,tp,p]=k.split('.');c.pp=c.pp||{};c.pp[g]=c.pp[g]||{};c.pp[g][tp]=c.pp[g][tp]||{};c.pp[g][tp][p]=v===''?'':num(v)}
     else{if(['mensal','diasBase','horasDia','noite','sessao'].includes(k))v=num(v);if(k==='modelo'&&v==='sessao'&&c.sessao===undefined)c.sessao=num((c.taxas||{}).util);if(k==='iban')v=fmtIban(v);c[k]=v}
     save();render();return;
