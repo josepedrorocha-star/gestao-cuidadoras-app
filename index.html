@@ -1847,23 +1847,15 @@ function vSaude(p){
   // cabeçalho
   let h=topoSaude(p);
   // HOJE: tomas
-  const T=tomasDoDia(P,k),reg=P.tomas[k]||{},agora=new Date(),hm=pad(agora.getHours())+':'+pad(agora.getMinutes());
+  const T=tomasDoDia(P,k);
   const sos=P.meds.filter(m=>medAtivo(m,k)&&m.freq==='sos');
   let th=`<div class="s-dianav"><button class="btn s" data-a="sDia" data-p="${p}" data-d="-1">‹</button><b>${k===hj?'Hoje':esc(DSEM_S[diaSemana(k)])}, ${dataPT(k)}</b><button class="btn s" data-a="sDia" data-p="${p}" data-d="1">›</button>${k!==hj?`<button class="btn s" data-a="sDia" data-p="${p}" data-d="0">Hoje</button>`:''}</div>`;
   if(!T.length&&!sos.length)th+=`<p class="small mute">Não há medicação marcada para este dia. Acrescente-a em <b>Medicação</b>, mais abaixo.</p>`;
-  if(T.length){
-    const feitas=T.filter(t=>reg[t.chave]).length;
-    th+=`<div class="small mute" style="margin-bottom:6px">${feitas} de ${T.length} tomas registadas</div><div class="s-tomas">`;
-    T.forEach(t=>{const tom=reg[t.chave],atr=!tom&&(k<hj||(k===hj&&t.h<hm));
-      th+=`<div class="s-toma${tom?' feita':atr?' atrasada':''}"><span class="s-h">${hh(t.h)}</span><div class="s-t"><b>${esc(t.m.nome)}</b>${t.m.dose?` <span class="mute">· ${esc(t.m.dose)}</span>`:''}${t.m.notas?`<div class="small mute">${esc(t.m.notas)}</div>`:''}</div>
-        <button class="btn s ${tom?'pg':atr?'d':'p'}" data-a="sToma" data-p="${p}" data-k="${k}" data-c="${t.chave}">${tom?'✓ Tomou '+hh(tom):atr?'Atrasada · registar':'Registar toma'}</button></div>`});
-    th+=`</div>`;
-  }
-  if(sos.length){th+=`<div class="seglab">Quando necessário</div><div class="s-tomas">`+sos.map(m=>{const n=Object.keys(reg).filter(c=>c.startsWith(m.id+'@sos')).map(c=>hh(reg[c]));
-    return `<div class="s-toma"><span class="s-h">SOS</span><div class="s-t"><b>${esc(m.nome)}</b>${m.dose?` <span class="mute">· ${esc(m.dose)}</span>`:''}${n.length?`<div class="small pos">✓ Tomou às ${n.join(', ')}</div>`:''}</div><button class="btn s" data-a="sTomaSos" data-p="${p}" data-k="${k}" data-id="${m.id}">Registar toma</button></div>`}).join('')+`</div>`}
-  // últimos 7 dias
-  const sete=[];for(let i=6;i>=0;i--){const d=dkey(addD(new Date(),-i)),Td=tomasDoDia(P,d),rd=P.tomas[d]||{},f=Td.filter(t=>rd[t.chave]).length;sete.push({d,n:Td.length,f})}
-  if(sete.some(x=>x.n))th+=`<div class="seglab">Últimos 7 dias</div><div class="s-sete">${sete.map(x=>`<div class="${!x.n?'':x.f>=x.n?'ok':x.f?'parc':'ko'}" title="${dataPT(x.d)}: ${x.f} de ${x.n}"><span>${DSEM_S[diaSemana(x.d)]}</span><b>${x.n?x.f+'/'+x.n:'—'}</b></div>`).join('')}</div>`;
+  /* só mostra o que tomar e a que horas (não se regista se tomou) */
+  if(T.length){th+=`<div class="s-tomas">`;
+    T.forEach(t=>{th+=`<div class="s-toma"><span class="s-h">${hh(t.h)}</span><div class="s-t"><b>${esc(t.m.nome)}</b>${t.m.dose?` <span class="mute">· ${esc(t.m.dose)}</span>`:''}${t.m.notas?`<div class="small mute">${esc(t.m.notas)}</div>`:''}</div></div>`});
+    th+=`</div>`}
+  if(sos.length){th+=`<div class="seglab">Só quando necessário (SOS)</div><div class="s-tomas">`+sos.map(m=>`<div class="s-toma"><span class="s-h">SOS</span><div class="s-t"><b>${esc(m.nome)}</b>${m.dose?` <span class="mute">· ${esc(m.dose)}</span>`:''}${m.para?`<div class="small mute">Se ${esc(m.para.toLowerCase())}</div>`:''}${m.notas?`<div class="small mute">${esc(m.notas)}</div>`:''}</div></div>`).join('')+`</div>`}
   const prox=proximasConsultas(P,3);
   if(prox.length)th+=`<div class="seglab">Próximas consultas</div>`+prox.map(c=>linhaConsulta(p,P,c)).join('');
   h+=sec('s-'+p+'-hoje','💊 Medicação do dia e próximas consultas',th);
