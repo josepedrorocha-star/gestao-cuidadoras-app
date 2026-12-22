@@ -293,7 +293,7 @@ nav button svg.ic{margin-right:2px}
   h1 .tt{display:none}
   .top{padding:8px 12px 8px}
   .mesnav .mes{font-size:18px;min-width:0;flex:1}
-  #bnav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--card);border-top:1px solid var(--line);
+  #bnav{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--card);border-top:1px solid var(--line);
     padding:6px max(8px,env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-right));box-shadow:0 -2px 10px rgba(0,0,0,.08)}
   #bnav button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:700;color:var(--mute);padding:6px 2px;border-radius:12px;cursor:pointer}
   #bnav button .i{font-size:23px;line-height:1.1;display:flex}
@@ -447,6 +447,14 @@ details.s-mais{margin-top:8px}details.s-mais>summary{cursor:pointer;color:var(--
 @media (max-width:760px){.ss-estado-b,.ss-estado-d{flex:1 1 100%}}
 .logo{display:inline-flex;align-self:center;width:24px;height:24px;flex:none}.logo svg{width:100%;height:100%;display:block}
 .logo.grande{width:56px;height:56px}.icone-prev{display:flex;align-items:center;gap:12px;margin-bottom:10px}.icone-prev p{margin:0}
+/* documentos pessoais */
+.docnav{display:grid;grid-template-columns:1fr 1fr;margin-bottom:12px}
+.doc-cab{margin-bottom:8px}
+.doc-w{overflow-x:auto}.doc-t td,.doc-t th{font-size:13px;vertical-align:top;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}.doc-t th{color:var(--mute);font-weight:600}
+.doc-i .s-t{flex:1;min-width:0}
+@media (max-width:760px){.doc-t thead{display:none}.doc-t,.doc-t tbody{display:block}.doc-t tr{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;padding:8px 4px;border-bottom:1px solid var(--line)}.doc-t td{border:0;padding:0;font-size:13px}.doc-t td:first-child{grid-column:1/-1}.doc-t td:nth-child(2){grid-column:1/-1}.doc-t td[data-l]:not([data-l=''])::before{content:attr(data-l) ': ';color:var(--mute)}.doc-t tr.doc-av{background:var(--red2);border-radius:8px}.doc-t tr.doc-av td{background:none}}
+.doc-t tr.doc-av td{background:var(--red2)}
+.doc-i.doc-av{border-color:var(--red)}
 /* anexos */
 .anx-l{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .anx{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
@@ -490,6 +498,7 @@ body.sem-sessao #tabs,body.sem-sessao #bnav,body.sem-sessao .mesnav,body.sem-ses
     <button data-tab="mes">📅 Mês</button>
     <button data-tab="pai">👤 Pai</button>
     <button data-tab="mae">👤 Mãe</button>
+    <button data-tab="docs">🪪 Documentos Pessoais</button>
     <button data-tab="copias">⚙️ Configurações</button>
   </nav>
 </header>
@@ -498,6 +507,7 @@ body.sem-sessao #tabs,body.sem-sessao #bnav,body.sem-sessao .mesnav,body.sem-ses
   <button data-tab="mes"><span class="i">📅</span>Mês</button>
   <button data-tab="pai"><span class="i">👤</span>Pai</button>
   <button data-tab="mae"><span class="i">👤</span>Mãe</button>
+  <button data-tab="docs"><span class="i">🪪</span>Documentos</button>
   <button data-tab="copias"><span class="i">⚙️</span>Configurações</button>
 </nav>
 <div id="modal" role="dialog" aria-modal="true" aria-labelledby="mboxT"><div class="box" id="mbox"></div></div>
@@ -1040,14 +1050,15 @@ function render0(){
   const app=document.getElementById('app');
   if(tab==='ano')tab='contas';
   if(tab==='colab'||tab==='comparar'||tab==='def')tab='copias';
-  if(!['mes','contas','ss','copias','pai','mae'].includes(tab))tab='mes';
-  {const mn=document.querySelector('.mesnav');if(mn)mn.style.display=(tab==='pai'||tab==='mae')?'none':''}
+  if(!['mes','contas','ss','copias','pai','mae','docs'].includes(tab))tab='mes';
+  {const mn=document.querySelector('.mesnav');if(mn)mn.style.display=(tab==='pai'||tab==='mae'||tab==='docs')?'none':''}
   const CFG=['copias','contas','ss'];
   document.querySelectorAll('#tabs button,#bnav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab||(b.dataset.tab==='copias'&&CFG.includes(tab))));
   const sb=(v,ic,l,sh)=>`<button class="${tab===v?'on':''}" data-tab="${v}">${ic} <span class="lg">${l}</span><span class="sh">${sh}</span></button>`;
   const cfgNav=`<div class="mseg cfgnav">${sb('copias','⚙️','Geral','Geral')}${sb('contas','💶','Entradas, despesas e ano','Contas')}${sb('ss','🧾','Contrato de trabalho','Contrato')}</div>`;
   app.innerHTML=tab==='mes'?bannerInstalar()+vMes()
     :(tab==='pai'||tab==='mae')?vSaude(tab)
+    :tab==='docs'?vDocs()
     :cfgNav+(tab==='contas'?vContas()+`<div class="grupo">${vAno()}</div>`
     :tab==='ss'?vSS()
     :sec('k-pessoas','👥 Colaboradores e empresas',vColabs())
@@ -1818,7 +1829,7 @@ const MOMENTOS=[['08:00','Pequeno-almoço'],['13:00','Almoço'],['16:00','Lanche
 const DSEM_S=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 let saudeDia={pai:null,mae:null};
 function SP(p){S.saude=S.saude||{};const x=S.saude[p]=S.saude[p]||{};
-  x.ficha=x.ficha||{};['doencas','meds','medicos','consultas','medicoes'].forEach(k=>{if(!Array.isArray(x[k]))x[k]=[]});x.tomas=x.tomas||{};return x}
+  x.ficha=x.ficha||{};['doencas','meds','medicos','consultas','medicoes','docs'].forEach(k=>{if(!Array.isArray(x[k]))x[k]=[]});x.tomas=x.tomas||{};return x}
 const nomeS=p=>((S.saude&&S.saude[p]&&S.saude[p].ficha&&S.saude[p].ficha.nome)||'').trim();
 const medicoS=(P,id)=>P.medicos.find(m=>m.id===id);
 const nomeMedico=(P,id)=>{const m=medicoS(P,id);return m?m.nome+(m.especialidade?' ('+m.especialidade+')':''):''};
@@ -1963,7 +1974,9 @@ function linhaConsulta(p,P,c){const m=medicoS(P,c.medico),pm=c.estado==='pormarc
 const ANX_MAX=10*1024*1024,ANX_PEDACO=700000,ANX_LIVRE=1024*1024*1024;
 let anxCache={},anxOcupado=false;
 const fmtTam=b=>b>=1048576?(b/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(b/1024))+' KB';
-function todosAnexos(){const L=[];['pai','mae'].forEach(p=>{const P=S.saude&&S.saude[p];if(P&&Array.isArray(P.consultas))P.consultas.forEach(c=>(c.anexos||[]).forEach(a=>L.push({p,c,a})))});return L}
+/* registo que pode ter anexos: consulta/exame ou documento pessoal */
+function regAnx(p,id){const P=SP(p);return P.consultas.find(x=>x.id===id)||(P.docs||[]).find(x=>x.id===id)}
+function todosAnexos(){const L=[];['pai','mae'].forEach(p=>{const P=S.saude&&S.saude[p];if(!P)return;['consultas','docs'].forEach(k=>{if(Array.isArray(P[k]))P[k].forEach(c=>(c.anexos||[]).forEach(a=>L.push({p,c,a})))})});return L}
 function vAnexos(p,c){const A=c.anexos||[];if(!A.length)return '';
   return `<div class="anx-l">${A.map(a=>`<div class="anx"><span class="anx-n" title="${esc(a.nome)}">📎 ${esc(a.nome)}</span><span class="small mute">${fmtTam(a.tam)}</span>
     <span class="anx-b"><button class="btn s" data-a="anxAbrir" data-p="${p}" data-c="${c.id}" data-id="${a.id}">Abrir</button><button class="btn s" data-a="anxBaixar" data-p="${p}" data-c="${c.id}" data-id="${a.id}">Descarregar</button><button class="btn s d" data-a="anxApagar" data-p="${p}" data-c="${c.id}" data-id="${a.id}" title="Apagar anexo" aria-label="Apagar o anexo ${esc(a.nome)}">✕</button></span></div>`).join('')}</div>`}
@@ -2000,7 +2013,7 @@ async function anexar(p,cid,files){
   if(anxOcupado){toast('Ainda estou a enviar o anexo anterior. Espere um pouco.');return}
   anxOcupado=true;let feitos=0;
   try{for(const f0 of files){
-    const c=SP(p).consultas.find(x=>x.id===cid);if(!c)break;
+    const c=regAnx(p,cid);if(!c)break;
     if(!/^application\/pdf$|^image\//.test(f0.type)&&!/\.pdf$/i.test(f0.name)){erro('“'+f0.name+'” não é PDF nem fotografia.');continue}
     const f=await reduzFoto(f0);
     if(f.size>ANX_MAX){abrir2(`<h3>Ficheiro demasiado grande</h3><p><b>${esc(f0.name)}</b> tem ${fmtTam(f.size)}. O máximo é <b>10 MB</b> por ficheiro.</p><p class="small mute">Exames de imagem (TAC, ressonância) têm centenas de MB: anexe só o <b>relatório</b> em PDF.</p><div class="bar" style="justify-content:flex-end"><button class="btn p" data-a="fechar2">OK</button></div>`);continue}
@@ -2009,7 +2022,7 @@ async function anexar(p,cid,files){
     toast('A enviar “'+f.name+'”…');
     const id='x'+uid()+uid(),b64=await lerB64(f);
     const partes=await gravarPartes(id,b64,(i,n)=>{if(n>1)toast('A enviar “'+f.name+'”: '+Math.round(i/n*100)+'%')});
-    const c2=SP(p).consultas.find(x=>x.id===cid);
+    const c2=regAnx(p,cid);
     if(!c2){apagarPartes({id,partes});break}
     (c2.anexos=c2.anexos||[]).push({id,nome:f.name,tipo:f.type||'application/pdf',tam:f.size,partes,em:hojeK(),por:(utilizador&&utilizador.email)||''});
     anxCache[id]=f;feitos++;save();render();atualizaZona();
@@ -2018,7 +2031,7 @@ async function anexar(p,cid,files){
   }catch(e){erro('Não foi possível enviar o anexo'+(e&&e.code==='permission-denied'?' (sem permissão)':'')+'. Tente de novo.')}
   finally{anxOcupado=false}
 }
-function achaAnexo(e){const c=SP(e.dataset.p).consultas.find(x=>x.id===e.dataset.c);return c&&{c,a:(c.anexos||[]).find(x=>x.id===e.dataset.id)}}
+function achaAnexo(e){const c=regAnx(e.dataset.p,e.dataset.c);return c&&{c,a:(c.anexos||[]).find(x=>x.id===e.dataset.id)}}
 function baixarBlob(blob,nome){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 const AS_ANX={
   exportarSem:()=>exportar(false),
@@ -2036,7 +2049,7 @@ const AS_ANX={
     try{baixarBlob(await lerAnexo(r.a),r.a.nome)}catch(err){erro('Não foi possível descarregar o anexo.')}},
   anxApagar:e=>{const r=achaAnexo(e);if(!r||!r.a)return;const {c,a}=r;
     confirmar(`Apagar o anexo <b>${esc(a.nome)}</b>? Deixa de estar disponível para as duas pessoas.`,()=>{
-      comDesfazer('Anexo apagado',()=>{const c2=SP(e.dataset.p).consultas.find(x=>x.id===c.id);if(c2){c2.anexos=(c2.anexos||[]).filter(x=>x.id!==a.id);if(!c2.anexos.length)delete c2.anexos}},
+      comDesfazer('Anexo apagado',()=>{const c2=regAnx(e.dataset.p,c.id);if(c2){c2.anexos=(c2.anexos||[]).filter(x=>x.id!==a.id);if(!c2.anexos.length)delete c2.anexos}},
         ()=>{if(!todosAnexos().some(x=>x.a.id===a.id))apagarPartes(a)});atualizaZona()})},
 };
 document.addEventListener('change',e=>{const el=e.target;if(!el.matches||!el.matches('input[type=file][data-anx]')||!el.files.length)return;
@@ -2103,7 +2116,7 @@ const AS_COP={
 /* ---------- arrastar e colar anexos ---------- */
 function vZona(p,c){return `<div class="anx-zt"><span>📎 <b>Anexos</b></span><label class="btn s">📎 Anexar<input type="file" data-anx data-p="${p}" data-id="${c.id}" accept="application/pdf,image/*" multiple hidden></label></div>
   ${vAnexos(p,c)}<div class="small mute anx-dica">${isPhone()?'Toque em Anexar para escolher um PDF ou tirar uma fotografia.':'Arraste para aqui um PDF ou uma fotografia, ou copie o ficheiro e carregue <b>Ctrl+V</b>.'}</div>`}
-function atualizaZona(){const z=document.getElementById('anxZona');if(!z)return;const [p,id]=z.dataset.anxAlvo.split('|'),c=SP(p).consultas.find(x=>x.id===id);if(c)z.innerHTML=vZona(p,c)}
+function atualizaZona(){const z=document.getElementById('anxZona');if(!z)return;const [p,id]=z.dataset.anxAlvo.split('|'),c=regAnx(p,id);if(c)z.innerHTML=vZona(p,c)}
 const temFicheiros=dt=>!!dt&&[...(dt.types||[])].includes('Files');
 let anxSobre=null,anxRato=null;
 function marcaAlvo(el){if(anxSobre===el)return;if(anxSobre)anxSobre.classList.remove('anx-sobre');anxSobre=el;if(el)el.classList.add('anx-sobre')}
@@ -2297,11 +2310,39 @@ function camposS(t,P){
       {k:'notas',l:'Notas / o que o médico disse',t:'area',w:1}],
     medicos:[{k:'nome',l:'Nome',w:1,ph:'ex.: Dra. Ana Silva'},{k:'especialidade',l:'Especialidade',ph:'Escolha ou escreva',lista:'esp'},{k:'local',l:'Local',lista:'local'},
       {k:'tel',l:'Telefone',t:'tel'},{k:'email',l:'Email',t:'email'},{k:'notas',l:'Notas',t:'area',w:1}],
+    docs:[{k:'nome',l:'Documento',w:1,ph:'ex.: Cartão de Cidadão'},{k:'numero',l:'Número',w:1,ph:'ex.: 12345678 · emitido por…'},
+      {k:'emissao',l:'Emissão',ph:'ex.: 23-11-2005'},{k:'validade',l:'Validade',ph:'ex.: Vitalício, 08-02-2025…'},
+      {k:'aviso',l:'Situação',t:'seg',o:[['','Em ordem'],['av','⚠ Caducado / com erro / a confirmar']],def:'',w:1},{k:'notas',l:'Notas',t:'area',w:1}],
     medicoes:[{k:'tipo',l:'O que mediu',t:'sel',o:Object.entries(TIPO_MED),def:'tensao',w:1},{k:'data',l:'Data',t:'date',def:hojeK()},{k:'hora',l:'Hora',t:'time',def:'agora'},
       {k:'valor',l:'Valor',ph:'ex.: 130/80',w:1},{k:'notas',l:'Notas',w:1}]
   }[t];
 }
-const TIT_S={meds:'medicamento',doencas:'doença',consultas:'consulta ou exame',medicos:'médico',medicoes:'medição'};
+/* ---------- DOCUMENTOS PESSOAIS (aba própria, uma sub-aba por pessoa) ----------
+   Ficam em S.saude[p].docs (lista) e S.saude[p].docsNotas (texto do resumo). Os ficheiros usam os mesmos anexos do Firebase.
+   Nada disto vai para o GitHub: só existe na base de dados, para as contas autorizadas. */
+let docP='pai';try{docP=localStorage.getItem(KEY+'.docP')||'pai'}catch(_){}
+function vDocs(){
+  if(DB&&!carregado.saude)return `<div class="card" style="text-align:center;padding:30px">⏳ A carregar…</div>`;
+  if(!['pai','mae'].includes(docP))docP='pai';
+  const p=docP,P=SP(p),F=P.ficha||{},D=P.docs||[],nm=nomeS(p)||PESSOAS_S[p];
+  let h=`<div class="mseg docnav">${['pai','mae'].map(x=>`<button class="${x===p?'on':''}" data-a="dP" data-p="${x}">👤 ${x==='pai'?'Pai':'Mãe'}</button>`).join('')}</div>`;
+  const av=D.filter(d=>d.aviso);
+  let r=`<div class="doc-cab"><b>${esc(nm)}</b><div class="small mute">${[F.nasc?'Nascido'+(p==='mae'?'a':'')+' a '+dataPT(F.nasc):'',F.morada?esc(F.morada):''].filter(Boolean).join(' · ')}</div></div>`;
+  if(D.length){r+=`<div class="doc-w"><table class="doc-t"><thead><tr><th>Documento</th><th>Número</th><th>Emissão</th><th>Validade</th></tr></thead><tbody>${D.map(d=>`<tr class="${d.aviso?'doc-av':''}"><td data-l=""><b>${d.aviso?'⚠ ':''}${esc(d.nome)}</b>${(d.anexos||[]).length?` <span class="small mute">📎${d.anexos.length}</span>`:''}</td><td data-l="N.º">${esc(d.numero||'—')}</td><td data-l="Emissão">${esc(d.emissao||'—')}</td><td data-l="Validade">${esc(d.validade||'—')}</td></tr>`).join('')}</tbody></table></div>`;
+    if(av.length)r+=`<p class="small" style="margin-top:8px">⚠ <b>${av.length}</b> com atenção: ${av.map(d=>esc(d.nome)).join(', ')}.</p>`}
+  else r+=`<p class="small mute">Ainda não há documentos. Use <b>+ Documento</b>, mais abaixo.</p>`;
+  r+=`<label class="f w" style="margin-top:10px">Notas<textarea data-dnota="${p}" rows="4" placeholder="ex.: o BI é vitalício; a carta de condução caducou…">${esc(P.docsNotas||'')}</textarea></label>`;
+  h+=sec('d-'+p+'-res','📋 Resumo',r,{fechado:false});
+  let l=D.map(d=>`<div class="s-item doc-i${d.aviso?' doc-av':''}" data-anx-alvo="${p}|${d.id}"><div class="s-t"><b>${d.aviso?'⚠ ':''}${esc(d.nome)}</b>
+      <div class="small mute">${[d.numero,d.emissao&&'Emissão: '+d.emissao,d.validade&&'Validade: '+d.validade].filter(Boolean).map(esc).join(' · ')}</div>
+      ${d.notas?`<div class="small">${esc(d.notas).replace(/\n/g,'<br>')}</div>`:''}${vAnexos(p,d)}</div>
+    <div class="s-bts"><label class="btn s" title="Anexar fotografia ou PDF">📎 Anexar<input type="file" data-anx data-p="${p}" data-id="${d.id}" accept="application/pdf,image/*" multiple hidden></label><button class="btn s" data-a="sEditar" data-p="${p}" data-t="docs" data-id="${d.id}">✎</button></div></div>`).join('');
+  l+=`<div class="bar" style="margin-top:8px"><button class="btn p" data-a="sNovo" data-p="${p}" data-t="docs">+ Documento</button></div>`;
+  h+=sec('d-'+p+'-lista','🪪 Cartões e documentos',`<div class="s-tomas">${l}</div>`,{extra:`<span class="small mute">${D.length}</span>`,fechado:false});
+  h+=`<p class="small mute" style="margin-top:10px">🔒 Dados pessoais: só existem na base de dados da aplicação e só os veem as contas autorizadas. Não estão no GitHub.</p>`;
+  return h}
+document.addEventListener('input',e=>{const el=e.target;if(!el.dataset||!el.dataset.dnota)return;SP(el.dataset.dnota).docsNotas=el.value;clearTimeout(window._dnT);window._dnT=setTimeout(save,600)});
+const TIT_S={docs:'documento',meds:'medicamento',doencas:'doença',consultas:'consulta ou exame',medicos:'médico',medicoes:'medição'};
 const titS=(t,v)=>t==='consultas'?(ehExame(v)?'exame ou análise':ehInt(v)?'internamento':'consulta'):TIT_S[t];
 let SF=null;
 function modalSaude(p,t,id,pre){
@@ -2326,7 +2367,7 @@ function modalSaude(p,t,id,pre){
         <input type="text" data-ff="${c.k}" value="${esc(val)}" placeholder="${c.lista==='local'?'Escreva o local (ex.: Hospital de Portimão)':'Escreva a especialidade'}" autocomplete="off" style="margin-top:6px${tem?';display:none':''}"></label>`}
     return `${lab}<input type="${c.t||'text'}" data-ff="${c.k}" value="${esc(val)}" placeholder="${esc(c.ph||'')}">${c.dica?`<span class="small mute" style="font-weight:400">${c.dica}</span>`:''}</label>`}).join('');
   abrir(`<h3>${it?'Editar':'Novo'} ${titS(t,v)} — ${esc(nomeS(p)||PESSOAS_S[p])}</h3>
-    <div class="fg" style="margin-top:10px" id="sForm">${campos}</div>${t==='consultas'?(it?`<div class="anx-zona" id="anxZona" data-anx-alvo="${p}|${it.id}">${vZona(p,it)}</div>`:`<p class="small mute" style="margin-top:10px">📎 Depois de guardar, pode anexar PDFs ou fotografias.</p>`):''}
+    <div class="fg" style="margin-top:10px" id="sForm">${campos}</div>${t==='consultas'||t==='docs'?(it?`<div class="anx-zona" id="anxZona" data-anx-alvo="${p}|${it.id}">${vZona(p,it)}</div>`:`<p class="small mute" style="margin-top:10px">📎 Depois de guardar, pode anexar PDFs ou fotografias.</p>`):''}
     <div class="bar" style="justify-content:space-between;margin-top:14px">${it?`<button class="btn d" data-a="sApagar">✕ Apagar</button>`:'<span></span>'}<span class="bar"><button class="btn" data-a="fechar">Cancelar</button><button class="btn p" data-a="sGuardar">Guardar</button></span></div>`);
   condS();const n=document.querySelector('#sForm [data-ff="nome"],#sForm [data-ff="valor"]');if(n&&!it)setTimeout(()=>n.focus(),50);
 }
@@ -2373,6 +2414,7 @@ const AS={
     confirmar(`Registar a <b>alta hoje</b> (${dataPT(hojeK())})? Depois pode corrigir a data e juntar a nota de alta.`,()=>{c.fim=hojeK();c.estado='feita';save();fechar();render();toast('Alta registada');setTimeout(()=>modalSaude(e.dataset.p,'consultas',c.id),300)},'Sim, teve alta')},
   sMarcar:e=>modalSaude(e.dataset.p,'consultas',e.dataset.id,{estado:'marcada',data:hojeK()}),
   sEditar:e=>modalSaude(e.dataset.p,e.dataset.t,e.dataset.id),
+  dP:e=>{docP=e.dataset.p;try{localStorage.setItem(KEY+'.docP',docP)}catch(_){}render()},
   escAdd:e=>{const c=colab(e.dataset.id);if(!c)return;c.escaloes=c.escaloes||{on:true,linhas:[]};const ls=c.escaloes.linhas;ls.push({de:(ls.length?num(ls[ls.length-1].de)+1:1),util:num(c.taxas.util),outro:num(c.taxas.sab)});save();render()},
   escDel:e=>{const c=colab(e.dataset.id);if(!c||!c.escaloes)return;c.escaloes.linhas.splice(+e.dataset.i,1);save();render()},
   rCriar:e=>modalRotina(e.dataset.p,ROT_VAZIA),
