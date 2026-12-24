@@ -1133,7 +1133,7 @@ function vMes(){
   if(!T.cs.length)pg+=`<div class="card mute">Ninguém trabalhou ainda em ${MESES[cur.m]}. Marque turnos no calendário (toque num dia) ou use o “Preencher rápido”.</div>`;
   T.cs.forEach(({c,r})=>{pg+=vPag(c,r,M)});
   pg+='</div>';
-  const pags=sec('m-pags',`Pagamentos de ${MESES[cur.m]}`,pg,{extra:`<span class="small mute">a pagar no início de ${sm}</span>${T.cs.length?'<button class="btn s noprint" data-a="relatorio">📤 Resumo para enviar</button>':''}`});
+  const pags=sec('m-pags',`Pagamentos de ${MESES[cur.m]}`,pg,{extra:`<span class="small mute">a pagar no início de ${sm}</span>${T.cs.length?'<button class="btn s noprint" data-a="resumo">📤 Resumo para enviar</button>':''}`});
   if(!tel)return av+resumo+cal+preencher+pags;
   const seg=(v,l)=>`<button class="${subMes===v||(v==='pag'&&subMes==='resumo')?'on':''}" data-a="subMes" data-v="${v}">${l}</button>`;
   let h=av+`<div class="mseg">${seg('dias','📅 Dias')}${seg('pag','💶 Pagar')}</div>`;
@@ -1201,12 +1201,12 @@ function textoRelatorio(){
     const ex=r.itens.filter(x=>x.k==='turno').length,ad=r.aj.filter(a=>a.tipo==='adiant').reduce((s,a)=>s+num(a.valor),0),fl=r.aj.filter(a=>a.tipo==='falta').length;
     const det=[];if(ex)det.push(ex+' extra(s)');if(ad)det.push('adiantamentos '+eur(ad));if(fl)det.push(fl+' falta(s)');
     if(det.length)L.push('   '+det.join(' · '));
-    if(r.falta>0.004&&c.iban)L.push(`   IBAN ${fmtIban(c.iban)}${c.titular?' ('+c.titular+')':''}`);
+    if(!c.semValor&&c.iban)L.push(`   ${c.titular?'Titular da conta: '+c.titular+' · ':''}IBAN ${fmtIban(c.iban)}`);
   });
   L.push('',`*Total em falta: ${eur(T.falta)}*`,'',`Entradas ${eur(T.ent)} · Cuidadoras/empresas ${eur(T.cuid)} · Casa ${eur(T.casa)}`,`Saldo do mês: ${eur(T.saldo)}`);
   return L.join('\n');
 }
-function modalRelatorio(){
+function modalResumo(){
   const t=textoRelatorio();
   abrir(`<h3>📤 Resumo para enviar</h3><p class="small mute">Copie o texto e cole numa mensagem, ou abra-o diretamente no WhatsApp.</p>
     <textarea id="relTxt" readonly style="min-height:260px;font-size:13px">${esc(t)}</textarea>
@@ -2537,6 +2537,7 @@ function dadosRelatorio(cid,y,m){
   if(PF)pg.push(['Pagamento final'+(dPF?' em '+dataPT(dPF):''),eur(r.resto)]);
   return {c,r,M,y,m,key,lin,res,pg,nDias,sv,adiant,nota:(M.notas&&M.notas[c.id])||''};
 }
+function dadosPag(c){return [[c.tipo==='empresa'?'Empresa':'Cuidadora',c.nome]].concat(c.titular?[['Titular da conta',c.titular]]:[],[['IBAN',c.iban?fmtIban(c.iban):'por preencher']])}
 function modalRelatorio(cid){RELO={cid,y:cur.y,m:cur.m};desenhaRelatorio()}
 function desenhaRelatorio(){
   const d=dadosRelatorio(RELO.cid,RELO.y,RELO.m),c=d.c,r=d.r;
@@ -2546,6 +2547,7 @@ function desenhaRelatorio(){
     :'<tr><td colspan="3" class="mute small">Sem atividade registada neste mês.</td></tr>';
   abrir(`<h3>📋 Relatório de ${MESES[d.m]} ${d.y} — ${esc(c.nome)}</h3>
     <div class="small mute">${c.semValor?'Família (sem pagamento)':esc(MODELO[c.modelo])} · ${d.nDias} dia(s) com turnos · ${r2(r.horas)} h no total</div>
+    ${c.semValor?'':`<div class="small" style="margin-top:6px">${dadosPag(c).map(x=>`<div>${x[0]}: <b>${esc(x[1])}</b></div>`).join('')}</div>`}
     <div class="bar" style="margin:10px 0"><button class="btn s" data-a="relMes" data-d="-1">‹ Mês anterior</button><button class="btn s" data-a="relMes" data-d="1">Mês seguinte ›</button></div>
     ${d.sv?'':`<table>${d.res.map(x=>`<tr><td>${esc(x[0])}</td><td class="n ${x[1].startsWith('−')?'neg':''}">${x[1]}</td></tr>`).join('')}
       <tr class="sub"><td>Total do mês</td><td class="n">${eur(r.ganho)}</td></tr>
@@ -2567,6 +2569,7 @@ async function pdfRelatorio(){
   y+=6.5;doc.setFontSize(12);doc.text(T(c.nome),14,y);
   y+=5;doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(100);
   doc.text(T((c.semValor?'Família (sem pagamento)':MODELO[c.modelo])+' · '+d.nDias+' dia(s) com turnos · '+r2(r.horas)+' h no total · emitido em '+dataPT(hojeK())),14,y);doc.setTextColor(0);
+  if(!d.sv){doc.setFontSize(9.5);dadosPag(c).slice(1).forEach(x=>{y+=4.5;doc.text(T(x[0]+': '+x[1]),14,y)})}
   y+=4;
   const n=d.lin.length,fs=n>40?6.8:n>32?7.4:8.2,pad=n>40?0.8:1.1;
   if(!d.sv){
@@ -2872,7 +2875,7 @@ const A={
   baixarIcone:()=>baixarIcone(),
   subMes:e=>{subMes=e.dataset.v;try{localStorage.setItem(KEY+'.subMes',subMes)}catch(_){}render();window.scrollTo(0,0)},
   ssOpt:e=>{S.config.ss=S.config.ss||{};S.config.ss[e.dataset.k]=e.dataset.v;save();render()},
-  relatorio:()=>modalRelatorio(),
+  resumo:()=>modalResumo(),
   irFicha:e=>{fichasAbertas.add(e.dataset.id);secEstado['k-pessoas']=true;tab='copias';try{localStorage.setItem(KEY+'.tab',tab)}catch(_){}render();
     setTimeout(()=>{const d=document.querySelector(`details.col[data-cid="${e.dataset.id}"]`);if(d){d.scrollIntoView({block:'start'});const t=d.querySelector('[data-cf^="taxas."],[data-cf="mensal"]');if(t)t.focus()}},50)},
   vista:e=>{vista=e.dataset.v;try{localStorage.setItem(KEY+'.vista',vista)}catch(_){}render()},
